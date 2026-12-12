@@ -22,6 +22,7 @@ import (
 	"github.com/beilunyang/openhongguo/sdk"
 	"github.com/egoist/mygo/ui"
 
+	"douyin/internal/bili"
 	"douyin/internal/hg"
 	"douyin/internal/media"
 	"douyin/internal/tvbox"
@@ -195,14 +196,13 @@ func newHGPlayerTestEnv(t *testing.T, svc *playerStubHGService, dur time.Duratio
 	var opened []openedStreamRecord
 
 	a := withRoots(&app{
-		pages:        []*page{stub("推荐", 1)},
-		posted:       make(chan func(), 128),
-		settingsFile: filepath.Join(dir, "settings.json"),
-		hgDirect:     true,
-		volume:       0.8,
-		newHGService: func(hg.Config) (hg.Service, error) {
-			return svc, nil
-		},
+		pages:          []*page{stub("推荐", 1)},
+		posted:         make(chan func(), 128),
+		settingsFile:   filepath.Join(dir, "settings.json"),
+		hgDirect:       true,
+		volume:         0.8,
+		newBiliService: func(bili.Config) bili.Service { return &stubBiliService{} },
+		newHGService:   func(hg.Config) (hg.Service, error) { return svc, nil },
 		openHGStream: func(_ context.Context, rawURL string, opts media.StreamOptions, _ bool) (players, error) {
 			fp := &fakeHGVideoPlayer{url: rawURL, opts: opts, dur: dur}
 			mu.Lock()
@@ -215,6 +215,7 @@ func newHGPlayerTestEnv(t *testing.T, svc *playerStubHGService, dur time.Duratio
 		if a.hg != nil && a.hg.hist != nil {
 			_ = a.hg.hist.Flush()
 		}
+		flushTestSettings(t, a)
 	})
 	return a, newTester(a), &opened, &mu
 }

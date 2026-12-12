@@ -569,6 +569,7 @@ var enText = map[string]string{
 	"TikTok 需要完成验证，验证后请再点发送": "TikTok needs verification. When done, click Send again",
 	"验证已完成，请再点发送":            "Verification done. Click Send again",
 	"需要完成验证，验证后请再点发送":        "Verification needed. When done, click Send again",
+	"需要完成身份验证，验证后请再点发送":      "Verify your identity, then click Send again",
 	"评论已发送": "Comment sent",
 	// comment_links.go
 	"打不开这个视频：%s": "Couldn't open this video: %s",

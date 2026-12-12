@@ -1052,6 +1052,22 @@ func TestVideosCommentSearchPrompt(t *testing.T) {
 	}
 }
 
+func TestVideosPublicVisibility(t *testing.T) {
+	for status, want := range map[string]bool{
+		`{"private_status":0}`: true, `{"private_status":1}`: false,
+		`{"private_status":2}`: false, `{"private_status":0,"part_see":1}`: false, `{}`: false,
+	} {
+		var list awemeList
+		raw := fmt.Sprintf(`{"aweme_list":[{"aweme_id":"v","status":%s,"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=v"]}}}]}`, status)
+		if err := json.Unmarshal([]byte(raw), &list); err != nil {
+			t.Fatal(err)
+		}
+		if vs := videos(list.List); len(vs) != 1 || vs[0].Public != want {
+			t.Errorf("visibility %s, want public=%v", status, want)
+		}
+	}
+}
+
 func TestVideosRecommendationStatus(t *testing.T) {
 	const play = `"video":{"play_addr":{"url_list":["https://example.org/aweme/v1/play?id=a"]}}`
 	for _, status := range []int{0, 1, 2} {

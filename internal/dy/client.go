@@ -111,6 +111,7 @@ func (c *Client) markGeneralVerify() {
 // 图文 post (Album), which has pictures and maybe music in place of PlayURL.
 type Video struct {
 	ID, Desc, Author string
+	Public           bool   // explicit public visibility for the personal works filter
 	AuthorID         string // sec_uid, which Posts takes
 	AuthorUID        string // the numeric ID, which Watched takes
 	AuthorHandle     string // uniqueId / @handle (TikTok profile fallback)
@@ -989,6 +990,11 @@ func (c *Client) callWithLogin(l login, method, path, extra, body string, more .
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if path == imUploadConfigPath {
+		if pe := passportDecision(resp.Header.Get("X-Tt-Verify-Passport-Decision")); pe != nil {
+			return nil, pe
+		}
+	}
 	b, err := io.ReadAll(resp.Body)
 	switch {
 	case err != nil:
@@ -1163,6 +1169,10 @@ type aweme struct {
 	Room *struct {
 		Raw string `json:"rawdata"`
 	} `json:"cell_room"` // a live room, in place of a video
+	Visibility struct {
+		Private flexID `json:"private_status"`
+		Part    flexID `json:"part_see"`
+	} `json:"status"`
 	Type   int  `json:"aweme_type"`
 	Ads    bool `json:"is_ads"`
 	Images []struct {
@@ -1337,7 +1347,8 @@ func videos(list []aweme) []Video {
 		if a.Mix != nil {
 			mix = Mix{a.Mix.ID, a.Mix.Name, a.Mix.Statis.Episode, a.Mix.Statis.Updated}
 		}
-		v := Video{Mix: mix, ID: a.ID, AwemeType: a.Type, Ad: a.Ads, Desc: a.Desc, Author: a.Author.Nickname, AuthorID: a.Author.SecUID, AuthorUID: a.Author.UID, AuthorFollow: a.Author.FollowStatus,
+		public := a.Visibility.Private == "0" && (a.Visibility.Part == "" || a.Visibility.Part == "0" || a.Visibility.Part == "false")
+		v := Video{Mix: mix, Public: public, ID: a.ID, AwemeType: a.Type, Ad: a.Ads, Desc: a.Desc, Author: a.Author.Nickname, AuthorID: a.Author.SecUID, AuthorUID: a.Author.UID, AuthorFollow: a.Author.FollowStatus,
 			Likes: a.Stats.Likes, Comments: a.Stats.Comments, Collects: a.Stats.Collects, Shares: a.Stats.Shares,
 			Cover: a.Video.Cover.first(), Poster: firstNonEmpty(a.Video.Origin.first(), a.Video.Cover.first()), WideCover: a.Video.Wide.first(),
 			Avatar: a.Author.Avatar.first(), Created: time.Unix(a.Created, 0),

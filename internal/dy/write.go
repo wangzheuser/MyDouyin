@@ -181,12 +181,15 @@ type PassportError struct {
 func (e *PassportError) Error() string        { return ErrVerifyPassport.Error() }
 func (e *PassportError) Is(target error) bool { return target == ErrVerifyPassport }
 
+// CanResend is false for IM. Its protobuf send must stay under user control.
+func (e *PassportError) CanResend() bool { return e.c != nil && e.js != "" }
+
 // Resend sends the held write once more from the page, as it is now, and
 // returns Douyin's answer when it took it. It does not wait for writeGate:
 // it runs while the verification panel holds the page, and Douyin's SDK
 // may keep the fetch pending until the user is through, as long as ctx.
 func (e *PassportError) Resend(ctx context.Context) ([]byte, error) {
-	if e.c.web == nil {
+	if !e.CanResend() || e.c.web == nil {
 		return nil, errNoWeb
 	}
 	b, err := e.c.web.Eval(ctx, e.js)
@@ -234,16 +237,23 @@ func (r writeReply) outcome() ([]byte, error) {
 	case r.Code != nil && *r.Code == 8:
 		return nil, ErrNeedLogin
 	}
+	if pe := passportDecision(r.Passport); pe != nil {
+		return nil, pe
+	}
+	return nil, errRetry
+}
+
+func passportDecision(raw string) *PassportError {
 	var d struct {
 		Flow  string `json:"account_flow"`
 		Event struct {
 			Scene string `json:"verify_scene"`
 		} `json:"event_params"`
 	}
-	if r.Passport != "" && json.Unmarshal([]byte(r.Passport), &d) == nil && d.Flow == "verify" {
-		return nil, &PassportError{Scene: d.Event.Scene, Decision: r.Passport}
+	if raw != "" && json.Unmarshal([]byte(raw), &d) == nil && d.Flow == "verify" {
+		return &PassportError{Scene: d.Event.Scene, Decision: raw}
 	}
-	return nil, errRetry
+	return nil
 }
 
 var errRetry = errors.New("retry")
